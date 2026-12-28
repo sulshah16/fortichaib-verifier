@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fortichain Verifier</title>
+<style>body{font-family:system-ui;max-width:32rem;margin:2rem auto;padding:0 1rem}input{width:100%;margin:.3rem 0 1rem;box-sizing:border-box}#out{font-weight:bold;word-break:break-all}</style>
+<h1>Fortichain Verifier</h1>
+<p>Check a certificate on the Sepolia testnet. The file never leaves your device.</p>
+<label>Contract address <input id="addr" placeholder="0x..."></label>
+<label>Certificate file <input id="file" type="file"></label>
+<p id="out" role="status"></p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+$("addr").value = new URLSearchParams(location.search).get("contract") || "";
+$("file").onchange = async () => {
+  const f = $("file").files[0], out = $("out");
+  if (!f) return;
+  try {
+    if (!ethers.isAddress($("addr").value)) throw new Error("Enter a valid contract address.");
+    out.textContent = "Checking...";
+    const hash = ethers.hexlify(new Uint8Array(await crypto.subtle.digest("SHA-256", await f.arrayBuffer())));
+    const rpc = new ethers.JsonRpcProvider("https://ethereum-sepolia-rpc.publicnode.com");
+    const c = new ethers.Contract($("addr").value, ["function verify(bytes32) view returns (address,bool)"], rpc);
+    const [by, revoked] = await c.verify(hash);
+    out.textContent = by === ethers.ZeroAddress ? "Not found" : (revoked ? "Revoked" : "Authentic") + ", issued by " + by;
+  } catch (e) { out.textContent = "Could not check: " + (e.shortMessage || e.message); }
+  $("file").value = "";
+};
+</script>
+</html>
